@@ -106,7 +106,14 @@ def serve(cfg: Config) -> None:
     log.info("Scheduler started: daily at %s (%s), months ahead: %d, sync: %s",
              ", ".join(cfg.sync_times), cfg.timezone.key, cfg.months_ahead, cfg.sync_mode)
     if cfg.sync_mode == "cloud" and cfg.rmapi_one_time_code:
-        _auth(cfg, cfg.rmapi_one_time_code, only_if_missing=True)
+        # A wrong or used code must not crash the container: the restart loop
+        # would retry the same one-time code forever.
+        try:
+            _auth(cfg, cfg.rmapi_one_time_code, only_if_missing=True)
+        except Exception as e:  # noqa: BLE001
+            log.error("reMarkable login with RMAPI_ONE_TIME_CODE failed: %s. The code is "
+                      "single-use and expires quickly: create a new one at "
+                      "https://my.remarkable.com/device/desktop/connect and restart.", e)
     if cfg.run_on_start:
         run_once(cfg)
     while True:
